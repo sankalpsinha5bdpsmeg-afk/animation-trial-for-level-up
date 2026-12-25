@@ -1,0 +1,60 @@
+name: Build Reliquary Preview APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Generate Android scaffolding
+        run: |
+          if [ ! -d "android" ]; then
+            cp pubspec.yaml pubspec.yaml.bak
+            cp lib/main.dart lib/main.dart.bak
+            flutter create --platforms=android --org com.darkvoyagerlabs --project-name reliquary_preview .
+            mv pubspec.yaml.bak pubspec.yaml
+            mv lib/main.dart.bak lib/main.dart
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Preview APK (arm64)
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Upload Unzipped APK Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/app/outputs/flutter-apk/app-release.apk
+          archive: false
+
+      - name: Publish APK to Releases
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: preview-latest
+          name: Reliquary Chest Preview APK
+          prerelease: true
+          overwrite_files: true
+          files: build/app/outputs/flutter-apk/app-release.apk
